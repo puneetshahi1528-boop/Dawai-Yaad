@@ -41,5 +41,5 @@ export interface ExtractedMedicine {
 }
 
 export interface PrescriptionExtractor {
-  extract(imageBase64: string): Promise<ExtractedMedicine[]>;
+  extract(imageBase64: string, mimeType?: string): Promise<ExtractedMedicine[]>;
 }

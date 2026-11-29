@@ -18,7 +18,10 @@ export function getAdapters(): ActiveAdapters {
   return {
     intent: process.env.GEMINI_API_KEY ? new GeminiEngine() : new RuleBasedEngine(),
     notifier: process.env.TWILIO_SID ? new WhatsAppNotifier() : new MockNotifier(db),
-    extractor: process.env.VISION_API_KEY ? new LLMExtractor() : new MockExtractor(),
+    extractor:
+      process.env.VISION_API_KEY || process.env.GEMINI_API_KEY
+        ? new LLMExtractor()
+        : new MockExtractor(),
   };
 }
 
@@ -26,7 +29,7 @@ export function getAdapterInfo() {
   return {
     intent: process.env.GEMINI_API_KEY ? 'gemini' : 'rule-based',
     notifier: process.env.TWILIO_SID ? 'whatsapp' : 'mock',
-    extractor: process.env.VISION_API_KEY ? 'llm-vision' : 'mock',
+    extractor: process.env.VISION_API_KEY || process.env.GEMINI_API_KEY ? 'llm-vision' : 'mock',
     repo: 'sqlite',
   };
 }

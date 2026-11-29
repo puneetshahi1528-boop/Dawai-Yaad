@@ -141,9 +141,9 @@ router.put('/medicines/:id/activate', (req, res) => {
 
 router.post('/prescriptions/extract', async (req, res) => {
   try {
-    const { imageBase64 = '' } = req.body || {};
+    const { imageBase64 = '', mimeType = 'image/jpeg' } = req.body || {};
     const adapters = getAdapters();
-    const extracted = await adapters.extractor.extract(imageBase64);
+    const extracted = await adapters.extractor.extract(imageBase64, mimeType);
     res.json({ medicines: extracted });
   } catch (err) {
     res.status(500).json({ error: (err as Error).message });

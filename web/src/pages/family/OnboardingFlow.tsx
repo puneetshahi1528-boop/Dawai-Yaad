@@ -60,8 +60,15 @@ export const OnboardingFlow: React.FC = () => {
     if (!file || !elderId) return;
     setLoading(true);
     try {
+      const dataUrl = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result || ''));
+        reader.onerror = () => reject(new Error('Failed to read image'));
+        reader.readAsDataURL(file);
+      });
       const res = await apiPost<{ medicines: DraftMedicine[] }>('/api/prescriptions/extract', {
-        imageBase64: 'mock-uploaded-image',
+        imageBase64: dataUrl,
+        mimeType: file.type || 'image/jpeg',
       });
       const savedDrafts: DraftMedicine[] = [];
       for (const m of res.medicines) {
