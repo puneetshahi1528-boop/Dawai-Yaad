@@ -1,0 +1,21 @@
+{
+  "name": "Dawai Yaad — दवाई याद",
+  "short_name": "Dawai Yaad",
+  "description": "Voice-first medicine reminder for elderly Indians",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#fffbf5",
+  "theme_color": "#f59e0b",
+  "icons": [
+    {
+      "src": "/icon-192.svg",
+      "sizes": "192x192",
+      "type": "image/svg+xml"
+    },
+    {
+      "src": "/icon-512.svg",
+      "sizes": "512x512",
+      "type": "image/svg+xml"
+    }
+  ]
+}
