@@ -4,9 +4,11 @@ import { seedData } from './seed.js';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'fs';
 import { join, dirname } from 'path';
 import { fileURLToPath } from 'url';
+import { createRequire } from 'module';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
+const require = createRequire(import.meta.url);
 
 export interface StatementWrapper {
   get(...params: any[]): any;
@@ -103,7 +105,8 @@ export async function initDb(): Promise<DbWrapper> {
   mkdirSync(dataDir, { recursive: true });
   const dbPath = join(dataDir, 'dawai-yaad.db');
 
-  const SQL = await initSqlJs();
+  const wasmPath = require.resolve('sql.js/dist/sql-wasm.wasm');
+  const SQL = await initSqlJs({ locateFile: () => wasmPath });
   let rawDb: SqlJsDatabase;
   if (existsSync(dbPath)) {
     const buf = readFileSync(dbPath);

@@ -24,5 +24,9 @@ declare module 'sql.js' {
     Database: typeof Database;
   }
 
-  export default function initSqlJs(): Promise<SqlJsStatic>;
+  export interface SqlJsConfig {
+    locateFile?: (file: string) => string;
+  }
+
+  export default function initSqlJs(config?: SqlJsConfig): Promise<SqlJsStatic>;
 }
