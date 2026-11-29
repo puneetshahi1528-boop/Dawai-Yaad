@@ -219,7 +219,7 @@ export const OnboardingFlow: React.FC = () => {
             <h2 className="text-lg font-bold">Step 2: Add Medicines (Draft)</h2>
 
             <div className="p-4 rounded-xl bg-warm-100 dark:bg-neutral-900 border border-dashed border-warm-400 text-center space-y-2">
-              <p className="text-sm font-bold">📷 Upload Prescription Photo (Mock Extraction)</p>
+              <p className="text-sm font-bold">📷 Upload Prescription Photo (AI Extraction)</p>
               <input
                 type="file"
                 accept="image/*"
@@ -255,18 +255,46 @@ export const OnboardingFlow: React.FC = () => {
                   onChange={(e) => setManualMed({ ...manualMed, dose: e.target.value })}
                   className="px-3 py-2 rounded-xl border border-warm-300 dark:border-neutral-600 bg-white dark:bg-neutral-900 text-sm"
                 />
-                <input
-                  type="text"
-                  placeholder="Slots (08:00, 20:00)"
-                  value={manualMed.slots.join(', ')}
-                  onChange={(e) =>
-                    setManualMed({
-                      ...manualMed,
-                      slots: e.target.value.split(',').map((s) => s.trim()).filter(Boolean),
-                    })
-                  }
+                <select
+                  value={manualMed.food_rule}
+                  onChange={(e) => setManualMed({ ...manualMed, food_rule: e.target.value })}
+                  aria-label="Food rule"
                   className="px-3 py-2 rounded-xl border border-warm-300 dark:border-neutral-600 bg-white dark:bg-neutral-900 text-sm"
-                />
+                >
+                  <option value="after_food">After food</option>
+                  <option value="before_food">Before food</option>
+                  <option value="with_food">With food</option>
+                  <option value="any">Anytime</option>
+                </select>
+              </div>
+              <div className="flex flex-wrap gap-1.5 items-center">
+                <span className="text-xs font-semibold text-neutral-500 mr-1">Quick slots:</span>
+                {[
+                  { label: '🌅 08:00', slot: '08:00' },
+                  { label: '☀️ 14:00', slot: '14:00' },
+                  { label: '🌙 20:00', slot: '20:00' },
+                ].map((preset) => {
+                  const active = manualMed.slots.includes(preset.slot);
+                  return (
+                    <button
+                      key={preset.slot}
+                      type="button"
+                      onClick={() => {
+                        const next = active
+                          ? manualMed.slots.filter((s) => s !== preset.slot)
+                          : [...manualMed.slots, preset.slot].sort();
+                        setManualMed({ ...manualMed, slots: next.length ? next : ['08:00'] });
+                      }}
+                      className={`px-2.5 py-1 rounded-lg text-xs font-bold border ${
+                        active
+                          ? 'bg-warm-500 text-white border-warm-600'
+                          : 'bg-white dark:bg-neutral-800 border-warm-300 dark:border-neutral-600'
+                      }`}
+                    >
+                      {preset.label}
+                    </button>
+                  );
+                })}
               </div>
               <button
                 type="submit"

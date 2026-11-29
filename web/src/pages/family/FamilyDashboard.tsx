@@ -30,6 +30,16 @@ interface DoseEvent {
   reason?: string;
 }
 
+interface MedicineItem {
+  id: number;
+  name: string;
+  strength?: string;
+  dose?: string;
+  slots: string;
+  food_rule?: string;
+  status: string;
+}
+
 export const FamilyDashboard: React.FC = () => {
   const [elders, setElders] = useState<Elder[]>([]);
   const [selectedElderId, setSelectedElderId] = useState<number>(1);
@@ -40,11 +50,15 @@ export const FamilyDashboard: React.FC = () => {
   const [interactions, setInteractions] = useState<InteractionItem[]>([]);
   const [privacyAllowed, setPrivacyAllowed] = useState(true);
   const [alertRules, setAlertRules] = useState<AlertRuleItem[]>([]);
+  const [medicines, setMedicines] = useState<MedicineItem[]>([]);
+  const [copiedLink, setCopiedLink] = useState(false);
+  const [showAddMed, setShowAddMed] = useState(false);
+  const [newMed, setNewMed] = useState({ name: '', strength: '', dose: '1 tablet', slots: ['08:00'], food_rule: 'after_food' });
   const [loading, setLoading] = useState(true);
 
   const loadAll = useCallback(async (elderId: number) => {
     try {
-      const [eldersRes, dosesRes, weekRes, alertsRes, notifRes, interRes, privRes, rulesRes] =
+      const [eldersRes, dosesRes, weekRes, alertsRes, notifRes, interRes, privRes, rulesRes, medsRes] =
         await Promise.all([
           apiGet<Elder[]>('/api/elders'),
           apiGet<DoseEvent[]>(`/api/elders/${elderId}/doses`),
@@ -56,6 +70,7 @@ export const FamilyDashboard: React.FC = () => {
           ),
           apiGet<{ family_can_read_transcripts: number }>(`/api/elders/${elderId}/privacy`),
           apiGet<AlertRuleItem[]>(`/api/elders/${elderId}/alert-rules`),
+          apiGet<MedicineItem[]>(`/api/elders/${elderId}/medicines`),
         ]);
 
       setElders(eldersRes);
@@ -66,6 +81,7 @@ export const FamilyDashboard: React.FC = () => {
       setInteractions(interRes.interactions);
       setPrivacyAllowed(Boolean(privRes.family_can_read_transcripts));
       setAlertRules(rulesRes);
+      setMedicines(medsRes);
     } catch (err) {
       console.error('Failed to load dashboard:', err);
     } finally {
@@ -112,8 +128,30 @@ export const FamilyDashboard: React.FC = () => {
     loadAll(1);
   };
 
+  const handleCopyElderLink = () => {
+    if (!currentElder) return;
+    const url = `${window.location.origin}/elder/${currentElder.token}`;
+    navigator.clipboard?.writeText(url).catch(() => {});
+    setCopiedLink(true);
+    setTimeout(() => setCopiedLink(false), 2000);
+  };
+
+  const handleQuickAddMed = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newMed.name.trim()) return;
+    const created = await apiPost<{ id: number }>(`/api/elders/${selectedElderId}/medicines`, {
+      ...newMed,
+      status: 'draft',
+    });
+    await apiPut(`/api/medicines/${created.id}/activate`, {});
+    setNewMed({ name: '', strength: '', dose: '1 tablet', slots: ['08:00'], food_rule: 'after_food' });
+    setShowAddMed(false);
+    loadAll(selectedElderId);
+  };
+
   const currentElder = elders.find((e) => e.id === selectedElderId) || elders[0];
   const unreadCount = alerts.filter((a) => !a.acknowledged).length;
+  const takenCount = doses.filter((d) => d.status === 'taken').length;
 
   if (loading) {
     return (
@@ -152,12 +190,21 @@ export const FamilyDashboard: React.FC = () => {
 
           <div className="flex items-center gap-2">
             {currentElder && (
-              <Link
-                to={`/elder/${currentElder.token}`}
-                className="px-3 py-1.5 rounded-xl bg-warm-500 text-white text-xs font-bold hover:bg-warm-600"
-              >
-                Elder Screen ↗
-              </Link>
+              <>
+                <button
+                  type="button"
+                  onClick={handleCopyElderLink}
+                  className="px-2.5 py-1.5 rounded-xl bg-warm-100 dark:bg-neutral-700 text-xs font-bold"
+                >
+                  {copiedLink ? 'Copied ✅' : '📋 Copy Link'}
+                </button>
+                <Link
+                  to={`/elder/${currentElder.token}`}
+                  className="px-3 py-1.5 rounded-xl bg-warm-500 text-white text-xs font-bold hover:bg-warm-600"
+                >
+                  Elder Screen ↗
+                </Link>
+              </>
             )}
             <Link
               to="/family/onboard"
@@ -173,7 +220,14 @@ export const FamilyDashboard: React.FC = () => {
         {/* Today's Doses */}
         <Card>
           <div className="flex items-center justify-between mb-3">
-            <h2 className="text-base font-bold">📊 Today&apos;s Doses</h2>
+            <h2 className="text-base font-bold">
+              📊 Today&apos;s Doses{' '}
+              {doses.length > 0 && (
+                <span className="text-xs font-semibold text-warm-700 dark:text-warm-300">
+                  ({takenCount}/{doses.length} taken)
+                </span>
+              )}
+            </h2>
             <div className="flex gap-2">
               <button
                 type="button"
@@ -240,6 +294,88 @@ export const FamilyDashboard: React.FC = () => {
         <Card>
           <h2 className="text-base font-bold mb-3">🗣️ Latest Voice Transcripts</h2>
           <TranscriptList interactions={interactions} privacyAllowed={privacyAllowed} />
+        </Card>
+
+        {/* Active Medicines + Quick Add */}
+        <Card>
+          <div className="flex items-center justify-between mb-3">
+            <h2 className="text-base font-bold">💊 Active Medicines ({medicines.filter((m) => m.status === 'active').length})</h2>
+            <button
+              type="button"
+              onClick={() => setShowAddMed((v) => !v)}
+              className="px-3 py-1 rounded-lg bg-warm-500 text-white text-xs font-bold hover:bg-warm-600"
+            >
+              {showAddMed ? 'Cancel' : '+ Add Medicine'}
+            </button>
+          </div>
+
+          {showAddMed && (
+            <form onSubmit={handleQuickAddMed} className="mb-3 p-3 rounded-xl bg-warm-50 dark:bg-neutral-900/60 border border-warm-200 dark:border-neutral-700 space-y-2">
+              <div className="grid grid-cols-2 gap-2">
+                <input
+                  type="text"
+                  required
+                  placeholder="Medicine name"
+                  value={newMed.name}
+                  onChange={(e) => setNewMed({ ...newMed, name: e.target.value })}
+                  className="px-2.5 py-1.5 rounded-lg border text-sm bg-white dark:bg-neutral-800"
+                />
+                <input
+                  type="text"
+                  placeholder="Strength (e.g. 500mg)"
+                  value={newMed.strength}
+                  onChange={(e) => setNewMed({ ...newMed, strength: e.target.value })}
+                  className="px-2.5 py-1.5 rounded-lg border text-sm bg-white dark:bg-neutral-800"
+                />
+              </div>
+              <div className="flex flex-wrap gap-1.5 items-center">
+                {[
+                  { label: '🌅 08:00', slot: '08:00' },
+                  { label: '☀️ 14:00', slot: '14:00' },
+                  { label: '🌙 20:00', slot: '20:00' },
+                ].map((preset) => {
+                  const active = newMed.slots.includes(preset.slot);
+                  return (
+                    <button
+                      key={preset.slot}
+                      type="button"
+                      onClick={() => {
+                        const next = active
+                          ? newMed.slots.filter((s) => s !== preset.slot)
+                          : [...newMed.slots, preset.slot].sort();
+                        setNewMed({ ...newMed, slots: next.length ? next : ['08:00'] });
+                      }}
+                      className={`px-2 py-1 rounded-lg text-xs font-bold border ${
+                        active ? 'bg-warm-500 text-white border-warm-600' : 'bg-white dark:bg-neutral-800'
+                      }`}
+                    >
+                      {preset.label}
+                    </button>
+                  );
+                })}
+                <button type="submit" className="ml-auto px-3 py-1 rounded-lg bg-green-600 text-white text-xs font-bold">
+                  Save &amp; Activate
+                </button>
+              </div>
+            </form>
+          )}
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            {medicines
+              .filter((m) => m.status === 'active')
+              .map((m) => (
+                <div key={m.id} className="p-2.5 rounded-xl bg-warm-50 dark:bg-neutral-900/50 border border-warm-200 dark:border-neutral-700 flex items-center justify-between gap-2">
+                  <div className="min-w-0">
+                    <p className="text-sm font-bold truncate">
+                      {m.name} {m.strength}
+                    </p>
+                    <p className="text-xs text-neutral-600 dark:text-neutral-400">
+                      {m.dose} • {(JSON.parse(m.slots || '[]') as string[]).join(', ')}
+                    </p>
+                  </div>
+                </div>
+              ))}
+          </div>
         </Card>
 
         {/* Settings */}

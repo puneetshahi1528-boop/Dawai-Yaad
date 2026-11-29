@@ -51,6 +51,19 @@ router.post('/elders/:elderId/voice', async (req, res) => {
     const lang = language || elder.language || 'hi';
     const isHi = lang !== 'en';
     const adapters = getAdapters();
+    const elderName = elder.address_term || elder.name;
+
+    let activeMedName = '';
+    if (doseEventId) {
+      const doseRow = db
+        .prepare(
+          `SELECT m.name, m.strength FROM dose_event d JOIN medicine m ON d.medicine_id = m.id WHERE d.id = ?`
+        )
+        .get(doseEventId) as { name: string; strength?: string } | undefined;
+      if (doseRow) {
+        activeMedName = `${doseRow.name}${doseRow.strength ? ' ' + doseRow.strength : ''}`;
+      }
+    }
 
     const rawResult = await adapters.intent.classify(transcript, lang);
     const safeResult = safety.enforce(rawResult, transcript);
@@ -96,19 +109,22 @@ router.post('/elders/:elderId/voice', async (req, res) => {
       }
     } else if (safeResult.intent === 'taken') {
       requiresConfirmation = true;
+      const medLabel = activeMedName || (isHi ? 'दवाई' : 'your medicine');
       response = isHi
-        ? `आपने कहा: "${transcript}" — दवाई ले ली, क्या यह सही है?`
-        : `You said: "${transcript}" — marked as taken, is that right?`;
+        ? `${elderName}, आपने ${medLabel} ले ली है — क्या यह सही है?`
+        : `${elderName}, you took ${medLabel} — is that right?`;
     } else if (safeResult.intent === 'snooze') {
       requiresConfirmation = true;
+      const medLabel = activeMedName || (isHi ? 'दवाई' : 'your medicine');
       response = isHi
-        ? `आपने कहा: "${transcript}" — 15 मिनट बाद याद दिलाएँ, क्या यह सही है?`
-        : `You said: "${transcript}" — remind in 15 minutes, is that right?`;
+        ? `${elderName}, ${medLabel} के लिए 15 मिनट बाद याद दिलाएँ — ठीक है?`
+        : `${elderName}, remind you about ${medLabel} in 15 minutes — okay?`;
     } else if (safeResult.intent === 'skip') {
       requiresConfirmation = true;
+      const medLabel = activeMedName || (isHi ? 'दवाई' : 'this dose');
       response = isHi
-        ? `आपने कहा: "${transcript}" — दवाई नहीं ली, क्या यह सही है?`
-        : `You said: "${transcript}" — skipping this dose, is that right?`;
+        ? `${elderName}, आपने ${medLabel} नहीं ली — क्या यह सही है?`
+        : `${elderName}, skipping ${medLabel} — is that right?`;
     } else {
       response = isHi
         ? `आपने कहा: "${transcript}" — मुझे समझ नहीं आया, क्या आप दोबारा बोल सकते हैं?`

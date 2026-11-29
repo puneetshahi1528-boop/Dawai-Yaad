@@ -50,8 +50,9 @@ export const ElderScreen: React.FC = () => {
   const [familyAlerted, setFamilyAlerted] = useState(false);
   const [awaitingSkipReason, setAwaitingSkipReason] = useState<number | null>(null);
   const [textInput, setTextInput] = useState('');
+  const [langOverride, setLangOverride] = useState<'hi' | 'en' | null>(null);
 
-  const lang = data?.elder.language || 'hi';
+  const lang = langOverride || data?.elder.language || 'hi';
   const { t } = useTranslation(lang);
   const { speak, startListening, stopListening, isSupported, isListening, interimTranscript } =
     useSpeech(lang);
@@ -156,6 +157,15 @@ export const ElderScreen: React.FC = () => {
         doseEventId: activeDose?.id,
         language: lang,
       });
+
+      if (res.intent === 'confirm_yes' && confirmation) {
+        await handleConfirm(true);
+        return;
+      }
+      if (res.intent === 'confirm_no' && confirmation) {
+        await handleConfirm(false);
+        return;
+      }
 
       speak(res.response).catch(() => {});
 
@@ -281,19 +291,38 @@ export const ElderScreen: React.FC = () => {
   return (
     <div className="min-h-screen flex flex-col bg-warm-50 dark:bg-neutral-900 text-warm-950 dark:text-warm-100">
       <main className="flex-1 w-full max-w-lg mx-auto px-4 py-4 flex flex-col gap-4">
-        {/* Header: Greeting + Dark Mode toggle */}
+        {/* Header: Greeting + Lang & Dark Mode toggle */}
         <div className="flex items-center justify-between gap-2">
-          <h1 className="text-elder sm:text-elder-lg font-extrabold leading-tight">
-            {t('greeting', { name: data.elder.address_term || data.elder.name })}
-          </h1>
-          <button
-            type="button"
-            onClick={() => setDarkMode((d) => !d)}
-            aria-label={darkMode ? 'Switch to light mode' : 'Switch to dark mode'}
-            className="min-w-touch min-h-touch rounded-2xl bg-warm-100 dark:bg-neutral-800 border border-warm-300 dark:border-neutral-700 text-2xl flex items-center justify-center"
-          >
-            {darkMode ? '☀️' : '🌙'}
-          </button>
+          <div>
+            <h1 className="text-elder sm:text-elder-lg font-extrabold leading-tight">
+              {t('greeting', { name: data.elder.address_term || data.elder.name })}
+            </h1>
+            {data.doses.length > 0 && (
+              <p className="text-base font-semibold text-warm-800/80 dark:text-warm-300/80">
+                {lang === 'hi'
+                  ? `आज की बाकी दवाइयाँ: ${data.doses.filter((d) => d.status === 'pending' || d.status === 'snoozed').length}/${data.doses.length}`
+                  : `Remaining today: ${data.doses.filter((d) => d.status === 'pending' || d.status === 'snoozed').length}/${data.doses.length}`}
+              </p>
+            )}
+          </div>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setLangOverride(lang === 'hi' ? 'en' : 'hi')}
+              aria-label="Switch language"
+              className="min-w-touch min-h-touch px-3 rounded-2xl bg-warm-100 dark:bg-neutral-800 border border-warm-300 dark:border-neutral-700 text-lg font-bold flex items-center justify-center"
+            >
+              {lang === 'hi' ? 'EN' : 'हि'}
+            </button>
+            <button
+              type="button"
+              onClick={() => setDarkMode((d) => !d)}
+              aria-label={darkMode ? 'Switch to light mode' : 'Switch to dark mode'}
+              className="min-w-touch min-h-touch rounded-2xl bg-warm-100 dark:bg-neutral-800 border border-warm-300 dark:border-neutral-700 text-2xl flex items-center justify-center"
+            >
+              {darkMode ? '☀️' : '🌙'}
+            </button>
+          </div>
         </div>
 
         {/* Safety Alert Banner */}
@@ -310,7 +339,12 @@ export const ElderScreen: React.FC = () => {
 
         {/* Current Reminder Card */}
         {activeDose ? (
-          <ReminderCard dose={activeDose} lang={lang} highlight />
+          <ReminderCard
+            dose={activeDose}
+            lang={lang}
+            highlight
+            onSpeak={() => speakReminder(activeDose, data.elder.address_term || data.elder.name)}
+          />
         ) : (
           <div className="w-full rounded-3xl p-6 bg-green-50 dark:bg-green-900/20 border-2 border-green-300 dark:border-green-800 text-center">
             <p className="text-elder font-bold text-green-900 dark:text-green-200">{t('no_pending')}</p>

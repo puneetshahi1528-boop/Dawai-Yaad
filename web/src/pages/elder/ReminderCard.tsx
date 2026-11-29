@@ -18,6 +18,7 @@ interface ReminderCardProps {
   dose: DoseItem;
   lang?: string;
   highlight?: boolean;
+  onSpeak?: () => void;
 }
 
 const FOOD_RULE_KEYS: Record<string, string> = {
@@ -27,7 +28,7 @@ const FOOD_RULE_KEYS: Record<string, string> = {
   any: 'food_rule_any',
 };
 
-export const ReminderCard: React.FC<ReminderCardProps> = ({ dose, lang = 'hi', highlight = false }) => {
+export const ReminderCard: React.FC<ReminderCardProps> = ({ dose, lang = 'hi', highlight = false, onSpeak }) => {
   const { t } = useTranslation(lang);
   const foodKey = FOOD_RULE_KEYS[dose.food_rule || 'after_food'] || 'food_rule_after';
   const look = lang === 'hi' ? dose.pill_look_hi || dose.pill_look_en : dose.pill_look_en || dose.pill_look_hi;
@@ -45,6 +46,16 @@ export const ReminderCard: React.FC<ReminderCardProps> = ({ dose, lang = 'hi', h
         <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-warm-500 text-white text-lg font-bold">
           ⏰ {dose.slot}
         </span>
+        {onSpeak && (
+          <button
+            type="button"
+            onClick={onSpeak}
+            aria-label={lang === 'hi' ? 'दवाई की जानकारी सुनें' : 'Listen to reminder'}
+            className="min-h-[48px] px-4 py-1.5 rounded-full bg-white dark:bg-neutral-700 border-2 border-warm-400 text-warm-950 dark:text-warm-100 text-lg font-bold shadow-sm active:scale-95"
+          >
+            🔊 {lang === 'hi' ? 'सुनें' : 'Listen'}
+          </button>
+        )}
       </div>
 
       <h2 className="text-3xl sm:text-4xl font-extrabold text-warm-950 dark:text-warm-100 leading-tight break-words">
